@@ -93,6 +93,12 @@
 .vbt-find-row p,.vbt-verify p{font-size:12px;line-height:1.52;color:#c1d7e5;margin:6px 0 0}
 .vbt-verify{background:#0a354b;border:1px solid #246f90;border-radius:10px;padding:13px}
 .vbt-verify strong{font-size:12px;color:#70dbff}
+.vbt-overlay{position:absolute;inset:0;pointer-events:none;z-index:4}
+.vbt-overlay[hidden]{display:none}
+.vbt-mark{position:absolute;border:2px solid #ff6376;border-radius:10px;background:#ff637622;box-shadow:0 0 0 1px #071929aa,0 0 18px #ff637655}
+.vbt-mark span{position:absolute;top:-25px;left:-2px;background:#ff6376;color:#260b12;border-radius:5px;padding:4px 7px;font-size:10px;font-weight:950;letter-spacing:.4px;white-space:nowrap}
+.vbt-mark.basin{left:31%;top:57%;width:49%;height:35%}
+.vbt-mark.note{left:42%;top:18%;width:19%;height:27%}
 @media(max-width:690px){.vbt-feature{grid-template-columns:1fr}.vbt-feature-photo{height:220px}.vbt-feature-copy{padding:22px;gap:9px}.vbt-feature-copy strong{font-size:26px}.vbt-feature-copy>span{font-size:13px}}
 </style>
   <title>Sodaro · Kitchen Inspection Preparation</title>
@@ -143,6 +149,7 @@
               </div>
               <video id="camera-video" autoplay muted playsinline aria-label="Live camera preview" hidden></video>
               <img id="photo-preview" alt="Selected inspection practice photo" hidden>
+              <div id="vbt-overlay" class="vbt-overlay" hidden aria-hidden="true"><div class="vbt-mark basin"><span>ONE BASIN VISIBLE</span></div><div class="vbt-mark note"><span>DISPOSAL: NOT WORKING</span></div></div>
               <div class="view-corners" id="live-corners" hidden><i></i><i></i><i></i><i></i></div>
               <div class="scanline" id="scanline" hidden></div>
             </div>
@@ -215,11 +222,11 @@
 const CASES={
   'VBT':{
     status:'FAIL',type:'Simulated restaurant scenario',title:'VBT sink · restaurant readiness review',
-    description:'SIMULATED FAIL for a restaurant relying on this sink for manual dishwashing. In the actual VBT photo, only one basin is visible and a handwritten note reports that the garbage disposal is not working. This does not say the CSU East Bay multimedia kitchen failed an official inspection.',
+    description:'Simulated restaurant FAIL: one basin is visible, and the note says the disposal is not working. Not an official CSU East Bay inspection result.',
     law:'CalCode § 114099 — manual warewashing generally needs three sink compartments',
     url:'https://law.justia.com/codes/california/code-hsc/division-104/part-7/chapter-5/section-114099/',
-    actions:['Confirm whether the restaurant has an approved three-compartment warewashing station, dish machine, or permitted alternative elsewhere.','If manual warewashing is required, arrange approved wash, rinse, and sanitize capacity, subject to applicable exceptions.','Check the disposal and drainage in person; repair equipment if needed to avoid unsanitary conditions.','Confirm a separate, accessible employee handwashing station as required for the facility, with soap and hand drying supplies.','Store and label cleaning chemicals safely away from food and clean utensils.'],
-    warning:'Educational, prewritten result based on a supplied photograph and a hypothetical restaurant use. Not live AI image analysis, a certified score, or an actual Alameda County finding about the VBT classroom.'
+    actions:['Verify an approved three-compartment sink, dish machine, or permitted alternative.','Repair and test the disposal and drainage.','Check handwashing, chemical storage, and the full kitchen in person.'],
+    warning:'Prepared classroom simulation—not live AI, a certified score, or an official finding.'
   },
   '01':{
     status:'FAIL',type:'Food safety',title:'Handwashing sink is blocked',
@@ -295,6 +302,7 @@ function cameraStatus(message){$('camera-status').textContent=message;}
 function setCameraVisual(mode){
   $('idle-screen').hidden=mode!=='idle';$('camera-video').hidden=mode!=='live';$('photo-preview').hidden=mode!=='photo';
   $('live-corners').hidden=mode!=='live';$('scanline').hidden=mode!=='live';
+  $('vbt-overlay').hidden=!(mode==='photo'&&state.lastCase==='VBT');
   $('reset-camera').hidden=mode==='idle';
 }
 function stopCamera(){
@@ -314,7 +322,7 @@ function showResult(id,source){
   $('result-symbol').textContent=data.status==='FAIL'?'✕':'✓';
   $('result-label').textContent=id==='VBT'?'SIMULATED RESTAURANT REVIEW':data.status==='FAIL'?'PREPARED TRAINING FINDING':'VISUAL TRAINING CHECK';
   $('result-status').textContent=data.status==='FAIL'?'FAIL':'PASS · VISUAL ONLY';
-  $('result-origin').textContent=id==='VBT'?`VBT PHOTO   •   ${source==='known-file'?'KNOWN FILE MATCH':'PRELOADED DEMO'}   •   SIMULATED RESULT`:`SAMPLE ${id}   •   ${source==='qr'?'QR SCAN':source==='marker'?'PHOTO MARKER SCAN':'MANUAL DEMO'}   •   ${data.type.toUpperCase()}`;
+  $('result-origin').textContent=id==='VBT'?`VBT PHOTO   •   ${source==='known-file'?'KNOWN FILE':source==='visual-match'||source==='live-visual-match'?'VISUAL MATCH':'DEMO'}   •   SIMULATED RESULT`:`SAMPLE ${id}   •   ${source==='qr'?'QR SCAN':source==='marker'?'PHOTO MARKER SCAN':'MANUAL DEMO'}   •   ${data.type.toUpperCase()}`;
   $('result-title').textContent=data.title;$('result-description').textContent=data.description;
   $('result-law').textContent=data.law;
   $('result-law-link').href=data.url; $('vbt-findings').hidden=id!=='VBT';
@@ -322,7 +330,7 @@ function showResult(id,source){
   data.actions.forEach(v=>{const li=document.createElement('li');li.textContent=v;ul.appendChild(li);});
   $('result-warning').textContent=data.warning;
   cameraStatus(data.status==='FAIL'?'ISSUE FOUND':'CHECK COMPLETE');
-  hint(id==='VBT'?(source==='known-file'?'Matched the exact supplied VBT photo. Showing a prepared simulated FAIL result—not live AI analysis.':'Opened the real VBT photo. This is a prewritten restaurant-scenario result, not a real inspection.'):source==='qr'||source==='marker'?`Scanned practice card ${id} successfully. The printed training marker selects the prepared result.`:`Opened practice sample ${id} without scanning. Try the printed card to test your phone camera.`,'ok');
+  hint(id==='VBT'?'VBT scene recognized. Showing the prepared simulated FAIL result—not live AI analysis.':source==='qr'||source==='marker'?`Scanned practice card ${id} successfully. The printed training marker selects the prepared result.`:`Opened practice sample ${id} without scanning. Try the printed card to test your phone camera.`,'ok');
   $('reset-camera').hidden=false;
   if(source==='manual'){const card=document.querySelector(id==='VBT'?'.hero-photo-card img':`[data-demo="${id}"] .sample-image img`);if(card)$('photo-preview').src=card.src;setCameraVisual('photo');}
   else if($('photo-preview').getAttribute('src'))setCameraVisual('photo');
@@ -406,17 +414,59 @@ async function isExactVBTPhoto(file){
   return hash===VBT_KNOWN_FNV32;
 }
 
+// Compare low-resolution pixel/color layout so a resized or re-encoded phone
+// photo of the real VBT sink can still select the prepared classroom result.
+let vbtReferencePromise=null;
+function getVBTReference(){
+  if(!vbtReferencePromise)vbtReferencePromise=new Promise(resolve=>{
+    const source=document.querySelector('.hero-photo-card img');
+    if(!source){resolve(null);return;}
+    const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=source.src;
+  });
+  return vbtReferencePromise;
+}
+function vbtFingerprint(canvas){
+  const c=document.createElement('canvas');c.width=32;c.height=24;
+  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(canvas,0,0,32,24);
+  const d=ctx.getImageData(0,0,32,24).data,out=[];
+  for(let i=0;i<d.length;i+=4)out.push(d[i]/255,d[i+1]/255,d[i+2]/255);
+  return out;
+}
+function vbtPixelScore(a,b){
+  let err=0;
+  for(let i=0;i<a.length;i+=3){
+    const ar=a[i],ag=a[i+1],ab=a[i+2],br=b[i],bg=b[i+1],bb=b[i+2];
+    const al=(ar+ag+ab)/3,bl=(br+bg+bb)/3;
+    err+=Math.abs((ar-al)-(br-bl))+Math.abs((ag-al)-(bg-bl))+Math.abs(al-bl)*.55;
+  }
+  return 1-err/(a.length*1.35);
+}
+function vbtSceneScore(canvas,ref){
+  const source=vbtFingerprint(ref),w=canvas.width,h=canvas.height;let best=0;
+  for(const crop of [0,.08,.15]){
+    const c=document.createElement('canvas');c.width=320;c.height=240;
+    const ctx=c.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(canvas,w*crop,h*crop*.7,w*(1-crop*2),h*(1-crop*1.35),0,0,320,240);
+    best=Math.max(best,vbtPixelScore(source,vbtFingerprint(c)));
+  }
+  return best;
+}
+async function isVBTScene(canvas){
+  const ref=await getVBTReference();return !!ref&&vbtSceneScore(canvas,ref)>=.735;
+}
+
 async function analyzeFile(file){
  if(!file)return;
  stopCamera();
  if(!file.type.startsWith('image/')){hint('Please choose or take a picture, not a document or video.','error');return;}
- cameraStatus('CHECKING PHOTO');hint('Checking for a known classroom sample. Other photos open a guided review, not AI analysis.');
+ cameraStatus('CHECKING PHOTO');hint('Reading the image layout and color pattern for the VBT classroom scene.');
  if(state.lastPreview)URL.revokeObjectURL(state.lastPreview);
  state.lastPreview=URL.createObjectURL(file);$('photo-preview').src=state.lastPreview;setCameraVisual('photo');
  try{
-   // Match only the exact supplied VBT JPEG file. This is a prepared demo, not AI analysis.
+   // Fast path for the original supplied file.
    if(await isExactVBTPhoto(file)){selectArea('sink');showResult('VBT','known-file');return;}
    const img=await fileImage(file);
+   if(await isVBTScene(imageCanvas(img,1000))){selectArea('sink');showResult('VBT','visual-match');return;}
    const options=[1800,1100,750];let raw=null;
    for(const sz of options){raw=await detectMarker(imageCanvas(img,sz));if(raw)break;}
    const id=getDemoId(raw);
@@ -448,6 +498,7 @@ async function liveLoop(){
      const c=document.createElement('canvas');
      const scale=Math.min(1,900/video.videoWidth);c.width=Math.floor(video.videoWidth*scale);c.height=Math.floor(video.videoHeight*scale);
      c.getContext('2d',{willReadFrequently:true}).drawImage(video,0,0,c.width,c.height);
+     if(await isVBTScene(c)){selectArea('sink');$('photo-preview').src=c.toDataURL('image/jpeg',.85);showResult('VBT','live-visual-match');state.processing=false;return;}
      const raw=await detectMarker(c);const id=getDemoId(raw);
      if(id){$('photo-preview').src=c.toDataURL('image/jpeg',.85);showResult(id,'marker');state.processing=false;return;}
    }catch(err){}
